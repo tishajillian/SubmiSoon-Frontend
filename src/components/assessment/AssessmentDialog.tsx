@@ -15,11 +15,12 @@ import { FileUploadQuestion } from './questions/FileUploadQuestion'
 import { useAssessmentDetail } from '@/lib/hooks/queries/useAssessmentQueries'
 import { useSaveDraft, useSubmitAssessment } from '@/lib/hooks/mutations/useAssessmentMutations'
 import { buildAssessmentFormData } from '@/lib/utils/formDataBuilder'
-import type { Answer, ApiQuestion } from '@/lib/types/assessment.types'
+import type { Answer, ApiQuestion, ApiAnswer } from '@/lib/types/assessment.types'
 import { Loader2 } from 'lucide-react'
 import LoadingInline from '../LoadingInline'
 import { formatDate } from '@/lib/utils/utils'
 import { AssessmentConfirmationModal } from './AssessmentConfirmationModal'
+import { validateAssessmentCompletion } from '@/lib/utils/assessmentValidation'
 
 interface AssessmentDialogProps {
   assessmentId: string | null
@@ -49,13 +50,23 @@ export function AssessmentDialog({
   const { mutateAsync: saveDraftMutation, isPending: isSavingDraft } = useSaveDraft()
   const { mutateAsync: submitMutation, isPending: isSubmitting } = useSubmitAssessment()
 
+  // Helper function to check if API answer has any valid data
+  const hasValidAnswerData = (apiAnswer: ApiAnswer): boolean => {
+    return !!(
+      apiAnswer.text ||
+      apiAnswer.mcq ||
+      apiAnswer.file
+    )
+  }
+
   // Load existing answers when assessment loads
   useEffect(() => {
     if (assessmentData?.questions) {
       const answersMap: Record<string, Answer> = {}
 
       assessmentData.questions.forEach((question: ApiQuestion) => {
-        if (question.answer) {
+        // Only create answer entry if the API answer exists and has valid data
+        if (question.answer && hasValidAnswerData(question.answer)) {
           const answer: Answer = {
             question_id: question.id,
             last_updated: new Date().toISOString()
@@ -159,7 +170,7 @@ export function AssessmentDialog({
         </Dialog>
       )
     }
-    
+
     return (
       <Dialog open={isOpen} onOpenChange={onDialogClose}>
         <DialogContent className="max-w-6xl h-[80vh]">
@@ -187,8 +198,9 @@ export function AssessmentDialog({
   const questions = assessmentData.questions
   const currentQuestion = questions[currentQuestionIndex]
 
-  const answeredCount = Object.keys(answers).length
-  const allAnswered = answeredCount === questions.length
+  // Use validation utility for accurate answer counting
+  const { answeredQuestions: answeredCount, allAnswered } = 
+    validateAssessmentCompletion(questions, answers)
 
   const handleAnswerChange = (questionId: number, answerData: Partial<Answer>) => {
     setAnswers(prev => ({
@@ -348,28 +360,28 @@ export function AssessmentDialog({
               <div className="flex gap-2">
                 {!readOnly && (
                   <>
-                    <Button
-                      onClick={handleSave}
-                      disabled={isSavingDraft}
-                      variant="outline"
-                    >
-                      {isSavingDraft ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Saving...
-                        </>
-                      ) : (
-                        'Save Draft'
-                      )}
-                    </Button>
-
-                    {allAnswered && (
+                    {allAnswered ? (
                       <Button
                         onClick={handleSubmit}
                         disabled={isSubmitting}
                         className="bg-accent hover:bg-accent/90"
                       >
                         Submit Assessment
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={handleSave}
+                        disabled={isSavingDraft}
+                        variant="outline"
+                      >
+                        {isSavingDraft ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          'Save Draft'
+                        )}
                       </Button>
                     )}
                   </>
@@ -393,7 +405,7 @@ export function AssessmentDialog({
         answeredQuestions={answeredCount}
         isLoading={isSubmitting}
       />
-      
+
       <AssessmentConfirmationModal
         variant="cancel"
         isOpen={showCancelConfirm}

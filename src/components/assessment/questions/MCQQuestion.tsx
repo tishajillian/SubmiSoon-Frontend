@@ -15,6 +15,11 @@ export function MCQQuestion({
   onChange,
   readOnly = false
 }: MCQQuestionProps) {
+  // Sort options alphabetically by label (A, B, C, D)
+  const sortedOptions = [...(question.options || [])].sort((a, b) => 
+    a.label.localeCompare(b.label)
+  )
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -38,7 +43,7 @@ export function MCQQuestion({
         disabled={readOnly}
         className="space-y-3"
       >
-        {question.options?.map((option: ApiMCQOption) => (
+        {sortedOptions.map((option: ApiMCQOption) => (
           <div
             key={option.optionId}
             className="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
