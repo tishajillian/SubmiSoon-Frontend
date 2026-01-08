@@ -76,7 +76,7 @@ export function QuestionListSidebar({
                     'text-sm font-medium',
                     isAnswered ? 'text-orange-600' : 'text-gray-500'
                   )}>
-                    {isAnswered ? 'Answered (Draft)' : 'Not answered yet'}
+                    {isAnswered ? 'Answered' : 'Not answered yet'}
                   </p>
                   
                   <p className="text-xs text-gray-500 mt-1">
